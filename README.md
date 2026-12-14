@@ -121,6 +121,14 @@ Open **http://127.0.0.1:5000** in your browser.
 
 ---
 
+## GitHub Pages Static Preview
+
+This repository includes a static informational preview in `pages/`. A GitHub Actions workflow deploys it to GitHub Pages when changes are pushed to `main` or the workflow is run manually.
+
+To enable deployment, open the repository's **Settings > Pages** and select **GitHub Actions** as the build and deployment source. The deployed preview does not run Flask or MySQL. Registration, login, listings, live prices, tracking, uploads, and payments require the Flask backend to be hosted separately.
+
+---
+
 ## First-Time Workflow Walkthrough
 1. **Create Admin Account:** On first launch when no admin exists, open **http://127.0.0.1:5000/admin-setup** (also linked on the home page) to create your Admin account.
 2. **Publish Verified Market Prices:** Log in as Admin and publish daily banana prices with verified market source & date.
