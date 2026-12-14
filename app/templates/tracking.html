@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Live Vehicle Tracking – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h2 class="bc-section-title mb-0" data-i18n="tracking_title">Live Vehicle GPS Tracking</h2>
+    <small class="text-muted">Real-time GPS telemetry reported from the driver's mobile device</small>
+  </div>
+  {% if trips %}
+  <div class="d-flex align-items-center gap-2">
+    <label class="small fw-semibold mb-0">Select Trip:</label>
+    <select class="form-select form-select-sm" style="width: auto;" onchange="if(this.value) window.location.href=this.value;">
+      {% for t in trips %}
+      <option value="{{ url_for('tracking.view_trip', trip_code=t.trip_code) }}" {% if selected_trip and selected_trip.trip_code == t.trip_code %}selected{% endif %}>
+        {{ t.trip_code }} &ndash; {{ t.order_code }} ({{ t.variety }})
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+</div>
+
+{% if selected_trip %}
+  <!-- 6-Stage Tracking Progress -->
+  <div class="bc-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="bc-section-title mb-0">Transportation Status: <span id="trkStageLabel" class="text-success">{{ selected_trip.stage_label }}</span></h5>
+      <span class="badge bg-warning text-dark">{{ selected_trip.trip_code }} &bull; {{ selected_trip.order_code }}</span>
+    </div>
+    <div class="bc-stage-stepper">
+      {% for st in tracking_stages_order %}
+      <div class="bc-stage-item" id="stage-{{ st }}">
+        <div class="small fw-bold">{{ loop.index }}</div>
+        <div>{{ stage_labels[st] }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Map Panel -->
+    <div class="col-lg-7">
+      <div class="bc-card p-3 h-100">
+        {% if not google_maps_api_key %}
+        <div class="alert alert-warning small mb-2">
+          <strong>Google Maps API Key not configured:</strong> Add <code>GOOGLE_MAPS_API_KEY</code> in your <code>.env</code> file to render the interactive Google Map below. Real GPS coordinates, distance, and ETA remain active.
+        </div>
+        {% endif %}
+        <div id="trackingMap" class="bc-map-box d-flex align-items-center justify-content-center text-muted" data-trip-id="{{ selected_trip.id }}">
+          {% if not google_maps_api_key %}
+          <div class="text-center p-4">
+            <i class="bi bi-geo-alt fs-1 text-success"></i>
+            <p class="mt-2 mb-2">Google Map awaits <code>GOOGLE_MAPS_API_KEY</code> in <code>.env</code>.</p>
+            <a id="trkGoogleMapsExternal" href="#" target="_blank" class="btn btn-sm bc-btn-green {% if selected_trip.current_latitude is none %}disabled{% endif %}">
+              Open Live Coordinates in Google Maps
+            </a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Telemetry Details -->
+    <div class="col-lg-5">
+      <div class="bc-card p-4 h-100">
+        <h5 class="bc-section-title mb-3"><i class="bi bi-truck text-warning"></i> Vehicle &amp; Route Details</h5>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="text-muted">Vehicle Number</span>
+            <strong id="trkVehicleNumber">{{ selected_trip.vehicle_number }}</strong>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="text-muted">Driver Name</span>
+            <strong id="trkDriverName">{{ selected_trip.driver_name }}</strong>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span class="text-muted">Driver Contact</span>
+            <div>
+              <strong id="trkDriverMobile">{{ selected_trip.driver_mobile or '-' }}</strong>
+              {% if selected_trip.driver_mobile %}
+              <a href="tel:{{ clean_phone(selected_trip.driver_mobile) }}" class="btn btn-xs btn-sm btn-outline-success ms-1"><i class="bi bi-telephone"></i></a>
+              <a href="{{ whatsapp_link(selected_trip.driver_mobile, 'Tracking inquiry for ' ~ selected_trip.trip_code) }}" target="_blank" class="btn btn-xs btn-sm btn-success"><i class="bi bi-whatsapp"></i></a>
+              {% endif %}
+            </div>
+          </li>
+          <li class="list-group-item">
+            <div class="text-muted">Current Vehicle Location (Live GPS)</div>
+            <strong id="trkCurrentLoc" class="text-success">
+              {% if selected_trip.current_latitude is not none %}
+                {{ selected_trip.current_latitude }}, {{ selected_trip.current_longitude }} ({{ selected_trip.last_gps_at }})
+              {% else %}
+                Waiting for live GPS signal from driver's device
+              {% endif %}
+            </strong>
+          </li>
+          <li class="list-group-item">
+            <div class="text-muted">Farmer Pickup Location</div>
+            <strong id="trkPickupLoc">{{ selected_trip.pickup_location }}</strong>
+          </li>
+          <li class="list-group-item">
+            <div class="text-muted">Export Warehouse / Port Location</div>
+            <strong id="trkDeliveryLoc">{{ selected_trip.delivery_location }}</strong>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="text-muted">Distance Remaining</span>
+            <strong id="trkDistanceRemaining">
+              {% if selected_trip.distance_remaining_km is not none %}{{ selected_trip.distance_remaining_km }} km{% else %}Awaiting GPS coordinates{% endif %}
+            </strong>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="text-muted">Estimated Arrival Time (ETA)</span>
+            <strong id="trkEta" class="text-success">
+              {% if selected_trip.eta_minutes is not none %}
+                {{ 'Arrived' if selected_trip.eta_minutes == 0 else '~' ~ selected_trip.eta_minutes ~ ' mins' }}
+              {% else %}
+                Awaiting GPS coordinates
+              {% endif %}
+            </strong>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="bc-card p-5 text-center text-muted">
+    <i class="bi bi-truck fs-1 text-success"></i>
+    <h5 class="mt-2">No Active Transport Trips Found</h5>
+    <p class="small mb-0">Once a dealer confirms a purchase and arranges transportation, live vehicle tracking appears here.</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
+{% if selected_trip and google_maps_api_key %}
+<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initBananaTrackingMap"></script>
+{% elif selected_trip %}
+<script>document.addEventListener("DOMContentLoaded", initBananaTrackingMap);</script>
+{% endif %}
+{% endblock %}

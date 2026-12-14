@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block content %}
+{% if db_error %}
+<div class="alert alert-warning border-warning shadow-sm">
+  <h5 class="fw-bold mb-1"><i class="bi bi-database-exclamation"></i> MySQL Database Setup Required</h5>
+  <p class="mb-1">Could not query the MySQL database yet: <code>{{ db_error }}</code></p>
+  <p class="mb-0 small">Run <code>database/schema.sql</code> in MySQL and check your <code>.env</code> credentials to enable all features.</p>
+</div>
+{% elif not has_admin %}
+<div class="alert alert-info border-info d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 shadow-sm">
+  <div>
+    <strong>Initial Setup:</strong> No Admin account exists yet. Create your Admin account to manage daily banana market prices and transport assignments.
+  </div>
+  <a href="{{ url_for('auth.admin_setup') }}" class="btn btn-sm bc-btn-green">Create Initial Admin</a>
+</div>
+{% endif %}
+
+<section class="bc-hero mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <span class="badge bg-warning text-dark mb-2 px-3 py-2 fw-bold">
+        <i class="bi bi-globe2"></i> Direct Farm to Export Port Trade
+      </span>
+      <h1 class="display-6 fw-bold mb-3" data-i18n="hero_title">Direct Farm-to-Export Banana Trade</h1>
+      <p class="lead mb-4 opacity-90" data-i18n="hero_subtitle">
+        Connect banana farmers directly with export dealers and live GPS-tracked transport vehicles with transparent pricing and instant payment receipts.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('auth.register', role='farmer') }}" class="btn bc-btn-yellow btn-lg px-4" data-i18n="btn_farmer">Farmer Portal</a>
+        <a href="{{ url_for('auth.register', role='dealer') }}" class="btn btn-light btn-lg text-success fw-bold px-4" data-i18n="btn_dealer">Dealer Portal</a>
+        <a href="{{ url_for('auth.register', role='driver') }}" class="btn btn-outline-light btn-lg px-4" data-i18n="btn_driver">Driver Portal</a>
+        <a href="{{ url_for('payment.calculator') }}" class="btn btn-outline-warning btn-lg px-4" data-i18n="btn_calculator">Price Calculator</a>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="bg-white text-dark rounded-4 p-3 shadow-sm">
+        <h6 class="fw-bold text-success mb-3"><i class="bi bi-bar-chart-fill text-warning"></i> Live Platform Registry</h6>
+        <div class="row g-2 text-center">
+          <div class="col-6">
+            <div class="p-2 rounded bg-light">
+              <div class="fs-4 fw-bold text-success">{{ stats.farmers }}</div>
+              <small class="text-muted">Farmers</small>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-2 rounded bg-light">
+              <div class="fs-4 fw-bold text-success">{{ stats.dealers }}</div>
+              <small class="text-muted">Export Dealers</small>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-2 rounded bg-light">
+              <div class="fs-4 fw-bold text-success">{{ stats.drivers }}</div>
+              <small class="text-muted">Drivers</small>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-2 rounded bg-light">
+              <div class="fs-4 fw-bold text-success">{{ stats.listings }}</div>
+              <small class="text-muted">Active Listings</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Role Highlights -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="bc-stat-card h-100">
+      <h6 class="fw-bold text-success"><i class="bi bi-person-hearts"></i> Farmers</h6>
+      <p class="small text-muted mb-2">Upload banana photos directly from phone camera, set price per kg/tonne, accept dealer offers &amp; track pickups.</p>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-sm bc-btn-green">Farmer Login</a>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card yellow-accent h-100">
+      <h6 class="fw-bold text-success"><i class="bi bi-building-check"></i> Export Dealers</h6>
+      <p class="small text-muted mb-2">Browse verified farm listings, inspect photos, contact via Call/WhatsApp, make offers &amp; arrange transport.</p>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-sm bc-btn-yellow">Dealer Login</a>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card h-100">
+      <h6 class="fw-bold text-success"><i class="bi bi-truck"></i> Transport Drivers</h6>
+      <p class="small text-muted mb-2">Accept pickup jobs, update 6 delivery stages, and share real live mobile GPS location to warehouse or port.</p>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-sm bc-btn-green">Driver Login</a>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card yellow-accent h-100">
+      <h6 class="fw-bold text-success"><i class="bi bi-calculator"></i> Payment &amp; Receipts</h6>
+      <p class="small text-muted mb-2">Automatic net payout calculation with transport &amp; deductions plus downloadable PDF payment receipts.</p>
+      <a href="{{ url_for('payment.calculator') }}" class="btn btn-sm bc-btn-yellow">Open Calculator</a>
+    </div>
+  </div>
+</div>
+
+<!-- Verified Banana Market Prices -->
+<div class="bc-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="bc-section-title mb-0"><i class="bi bi-graph-up-arrow text-warning"></i> <span data-i18n="market_prices_title">Verified Banana Market Prices</span></h4>
+    <a href="{{ url_for('payment.calculator') }}" class="btn btn-sm btn-outline-success">Open Price Calculator</a>
+  </div>
+  {% if market_prices %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-success">
+        <tr>
+          <th>Variety</th>
+          <th>Quality Grade</th>
+          <th>Market / Hub</th>
+          <th>Price / kg</th>
+          <th>Price / Tonne</th>
+          <th>Verified Source</th>
+          <th>Effective Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for mp in market_prices %}
+        <tr>
+          <td class="fw-semibold">{{ mp.variety }}</td>
+          <td><span class="badge bg-warning text-dark">{{ mp.quality_grade }}</span></td>
+          <td>{{ mp.market_name }}</td>
+          <td class="fw-bold text-success">₹{{ "{:,.2f}".format(mp.price_per_kg) }}</td>
+          <td>₹{{ "{:,.2f}".format(mp.price_per_tonne) }}</td>
+          <td class="small">{{ mp.verified_source }}</td>
+          <td class="small text-muted">{{ mp.effective_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="alert alert-light border mb-0 text-muted" data-i18n="no_prices_msg">
+    No verified market prices have been published by Admin yet.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Available Farm Listings Preview -->
+<div class="bc-card p-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="bc-section-title mb-0"><i class="bi bi-basket2-fill text-success"></i> <span data-i18n="featured_produce_title">Fresh Farm Banana Listings</span></h4>
+    <a href="{{ url_for('auth.register', role='dealer') }}" class="btn btn-sm bc-btn-green">Register as Dealer to Make Offers</a>
+  </div>
+  {% if featured_listings %}
+  <div class="row g-3">
+    {% for item in featured_listings %}
+    <div class="col-md-4">
+      <div class="bc-card h-100">
+        {% if item.cover_image %}
+        <img src="{{ url_for('static', filename=item.cover_image) }}" class="bc-listing-img" alt="{{ item.variety }}">
+        {% else %}
+        <div class="bc-listing-img d-flex align-items-center justify-content-center text-success">
+          <i class="bi bi-image fs-1"></i>
+        </div>
+        {% endif %}
+        <div class="p-3">
+          <div class="d-flex justify-content-between align-items-start mb-1">
+            <h6 class="fw-bold text-success mb-0">{{ item.variety }}</h6>
+            <span class="badge bg-warning text-dark">{{ item.quality_grade }}</span>
+          </div>
+          <div class="small text-muted mb-2"><i class="bi bi-geo-alt-fill text-danger"></i> {{ item.farm_location }}</div>
+          <div class="d-flex justify-content-between small mb-1">
+            <span>Available: <strong>{{ "{:,.0f}".format(item.available_kg) }} kg</strong></span>
+            <span>Price: <strong class="text-success">₹{{ "{:,.2f}".format(item.expected_price_per_kg) }}/kg</strong></span>
+          </div>
+          <div class="small text-muted">Harvest: {{ item.harvest_date }}</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-muted">No farmer banana listings posted yet. Farmers can register and upload fresh harvests.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Driver Dashboard – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h2 class="bc-section-title mb-0" data-i18n="driver_dash_title">Transport Driver Dashboard</h2>
+    <small class="text-muted">
+      {{ current_user.full_name }} &bull; Vehicle: <strong>{{ current_user.vehicle_number or '-' }}</strong> ({{ current_user.vehicle_type or 'Vehicle' }}) &bull; {{ current_user.mobile }}
+    </small>
+  </div>
+  <a href="{{ url_for('tracking.view_trip') }}" class="btn bc-btn-yellow"><i class="bi bi-map"></i> Open Live Map</a>
+</div>
+
+<!-- Available Pickup Requests -->
+<div class="bc-card p-4 mb-4">
+  <h5 class="bc-section-title mb-3"><i class="bi bi-bell-fill text-warning"></i> Available Banana Pickup Requests</h5>
+  {% if open_requests %}
+    {% for r in open_requests %}
+    <div class="border rounded-3 p-3 mb-3 bg-light">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+          <span class="badge bg-success">{{ r.trip_code }}</span>
+          <strong class="ms-1">{{ r.variety }} ({{ "{:,.0f}".format(r.requested_kg) }} kg)</strong>
+          <div class="small text-muted mt-1">
+            <strong>Pickup (Farmer):</strong> {{ r.farmer_name }} ({{ r.farmer_mobile }}) &ndash; {{ r.pickup_location }}<br>
+            <strong>Delivery (Export):</strong> {{ r.delivery_location }} &bull; Dealer: {{ r.company_name or r.dealer_name }}
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a href="tel:{{ clean_phone(r.farmer_mobile) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-telephone"></i></a>
+          <a href="{{ whatsapp_link(r.farmer_mobile, 'Hello ' ~ r.farmer_name ~ ', I can pick up your banana order ' ~ r.order_code) }}" target="_blank" class="btn btn-sm btn-success"><i class="bi bi-whatsapp"></i></a>
+          <form method="post" action="{{ url_for('driver.accept_trip', trip_id=r.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-sm bc-btn-yellow">Accept Pickup Request</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="text-muted small mb-0">No unassigned pickup requests right now.</p>
+  {% endif %}
+</div>
+
+<!-- My Assigned Trips -->
+<div class="bc-card p-4 mb-4">
+  <h5 class="bc-section-title mb-3"><i class="bi bi-truck-front-fill text-success"></i> My Assigned Transport Trips</h5>
+  {% if assigned_trips %}
+    {% for t in assigned_trips %}
+    <div class="border rounded-3 p-3 mb-4">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <span class="badge bg-success">{{ t.trip_code }}</span>
+          <span class="badge bg-warning text-dark">{{ stage_labels.get(t.stage, t.stage) }}</span>
+          <h6 class="fw-bold mt-2 mb-1">{{ t.variety }} &ndash; {{ "{:,.0f}".format(t.requested_kg) }} kg (Order {{ t.order_code }})</h6>
+        </div>
+        <div class="d-flex gap-2">
+          {% if not t.driver_accepted %}
+          <form method="post" action="{{ url_for('driver.accept_trip', trip_id=t.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-sm bc-btn-yellow">Accept Assignment</button>
+          </form>
+          {% endif %}
+          <a href="{{ url_for('tracking.view_trip', trip_code=t.trip_code) }}" class="btn btn-sm btn-outline-success">View Map</a>
+        </div>
+      </div>
+
+      <div class="row g-2 small bg-light p-2 rounded mb-3">
+        <div class="col-md-6">
+          <strong>Farmer Pickup:</strong> {{ t.pickup_location }}<br>
+          Contact: {{ t.farmer_name }} ({{ t.farmer_mobile }})
+          <div class="mt-1">
+            <a href="tel:{{ clean_phone(t.farmer_mobile) }}" class="btn btn-xs btn-sm btn-outline-success"><i class="bi bi-telephone"></i> Call Farmer</a>
+            <a href="{{ whatsapp_link(t.farmer_mobile, 'Hello, driver for ' ~ t.trip_code) }}" target="_blank" class="btn btn-xs btn-sm btn-success"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <strong>Export Delivery:</strong> {{ t.delivery_location }}<br>
+          Dealer: {{ t.company_name or t.dealer_name }} ({{ t.dealer_mobile }})
+          <div class="mt-1">
+            <a href="tel:{{ clean_phone(t.dealer_mobile) }}" class="btn btn-xs btn-sm btn-outline-success"><i class="bi bi-telephone"></i> Call Dealer</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live GPS Sharing Controls -->
+      <div class="p-3 rounded mb-3" style="background: #fff8e1; border: 1px solid #ffd54f;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <strong><i class="bi bi-broadcast text-success"></i> Real Mobile GPS Sharing</strong>
+            <div id="gpsStatus-{{ t.id }}" class="small text-muted">
+              {% if t.current_latitude is not none %}
+                Last recorded GPS: {{ t.current_latitude }}, {{ t.current_longitude }} ({{ t.last_gps_at }})
+              {% else %}
+                GPS not shared yet. Tap Start to share real location from your device.
+              {% endif %}
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm bc-btn-green" onclick="startDriverLiveGPS({{ t.id }}, '{{ csrf_token }}')" data-i18n="start_gps">Start Live GPS Sharing</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="stopDriverLiveGPS({{ t.id }})" data-i18n="stop_gps">Stop GPS Sharing</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Update Form -->
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <form method="post" action="{{ url_for('driver.update_stage', trip_id=t.id) }}" class="d-flex flex-wrap gap-2 align-items-center">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="stage" class="form-select form-select-sm" style="width: auto;">
+            {% for st in tracking_stages_order %}
+            <option value="{{ st }}" {% if t.stage == st %}selected{% endif %}>{{ stage_labels[st] }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm bc-btn-green" data-i18n="update_stage">Update Transport Stage</button>
+        </form>
+
+        {% if t.stage != 'delivery_completed' %}
+        <form method="post" action="{{ url_for('driver.update_stage', trip_id=t.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="stage" value="delivery_completed">
+          <button type="submit" class="btn btn-sm bc-btn-yellow" data-i18n="mark_completed">Mark Delivery Completed</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="text-muted small mb-0">You have no assigned trips yet.</p>
+  {% endif %}
+</div>
+
+<!-- Complaints -->
+<div class="bc-card p-4">
+  <h5 class="bc-section-title mb-3" data-i18n="submit_complaint">Submit Complaint / Support Request</h5>
+  <form method="post" action="{{ url_for('main.submit_complaint') }}" class="row g-2 mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-4"><input type="text" name="subject" class="form-control form-control-sm" placeholder="Subject" required></div>
+    <div class="col-md-6"><input type="text" name="message" class="form-control form-control-sm" placeholder="Describe issue..." required></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm bc-btn-green w-100">Submit</button></div>
+  </form>
+  {% for c in complaints %}
+  <div class="border-top pt-2 mt-2 small">
+    <strong>{{ c.subject }}</strong> <span class="badge bg-secondary">{{ c.status }}</span> &ndash; {{ c.message }}
+    {% if c.admin_response %}<div class="text-success">Admin: {{ c.admin_response }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
+{% endblock %}

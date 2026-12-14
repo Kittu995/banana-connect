@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Price & Payment Calculator – Banana Connect{% endblock %}
+{% block content %}
+<h2 class="bc-section-title mb-4" data-i18n="calculator_title">Banana Price &amp; Payment Calculator</h2>
+
+<div class="row g-4 mb-4">
+  <!-- Interactive Calculator -->
+  <div class="col-lg-6">
+    <div class="bc-card p-4 h-100">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-calculator-fill text-warning"></i> Calculate Farmer Net Payment</h5>
+      <div class="row g-3">
+        <div class="col-7">
+          <label class="form-label small fw-semibold">Banana Quantity</label>
+          <input type="number" id="calcQty" class="form-control" value="5000" min="0" step="0.01">
+        </div>
+        <div class="col-5">
+          <label class="form-label small fw-semibold">Unit</label>
+          <select id="calcQtyUnit" class="form-select">
+            <option value="kg" selected>Kilograms (kg)</option>
+            <option value="tonne">Tonnes</option>
+          </select>
+        </div>
+
+        <div class="col-7">
+          <label class="form-label small fw-semibold">Agreed Price (₹)</label>
+          <input type="number" id="calcPrice" class="form-control" value="20" min="0" step="0.01">
+        </div>
+        <div class="col-5">
+          <label class="form-label small fw-semibold">Price Unit</label>
+          <select id="calcPriceUnit" class="form-select">
+            <option value="kg" selected>Per kg</option>
+            <option value="tonne">Per Tonne</option>
+          </select>
+        </div>
+
+        <div class="col-6">
+          <label class="form-label small fw-semibold">Transportation Charges (₹)</label>
+          <input type="number" id="calcTransport" class="form-control" value="5000" min="0" step="0.01">
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold">Transport Paid By</label>
+          <select id="calcPaidBy" class="form-select">
+            <option value="farmer" selected>Farmer (Deducted)</option>
+            <option value="dealer">Dealer (Not Deducted)</option>
+          </select>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Other Agreed Deductions (₹)</label>
+          <input type="number" id="calcDeductions" class="form-control" value="0" min="0" step="0.01">
+        </div>
+      </div>
+
+      <hr class="my-3">
+      <div class="p-3 rounded-3" style="background: #f4faf4; border: 1px solid #c8e6c9;">
+        <div class="d-flex justify-content-between small mb-1"><span>Quantity (kg):</span><strong id="outQtyKg">-</strong></div>
+        <div class="d-flex justify-content-between small mb-1"><span>Price per kg:</span><strong id="outPricePerKg">-</strong></div>
+        <div class="d-flex justify-content-between small mb-1"><span>Price per Tonne:</span><strong id="outPricePerTonne">-</strong></div>
+        <div class="d-flex justify-content-between small mb-1"><span>Total Banana Amount:</span><strong id="outTotalAmount">-</strong></div>
+        <div class="d-flex justify-content-between small mb-1"><span>Transportation Charges:</span><strong id="outTransport">-</strong></div>
+        <div class="d-flex justify-content-between small mb-2"><span>Other Agreed Deductions:</span><strong id="outDeductions">-</strong></div>
+        <div class="d-flex justify-content-between fs-5 border-top pt-2 text-success">
+          <strong>Final Farmer Payment:</strong>
+          <strong id="outFinalPayment">-</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verified Daily Market Prices -->
+  <div class="col-lg-6">
+    <div class="bc-card p-4 h-100">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-patch-check-fill text-success"></i> <span data-i18n="market_prices_title">Verified Banana Market Prices</span></h5>
+      {% if market_prices %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead class="table-success">
+            <tr><th>Variety</th><th>Market &amp; Source</th><th>₹/kg</th><th>₹/Tonne</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for mp in market_prices %}
+            <tr>
+              <td class="small"><strong>{{ mp.variety }}</strong><br>{{ mp.quality_grade }}</td>
+              <td class="small">{{ mp.market_name }}<br><span class="text-muted">{{ mp.verified_source }} ({{ mp.effective_date }})</span></td>
+              <td class="fw-bold text-success">₹{{ "{:,.2f}".format(mp.price_per_kg) }}</td>
+              <td class="small">₹{{ "{:,.2f}".format(mp.price_per_tonne) }}</td>
+              <td>
+                <button type="button" class="btn btn-sm bc-btn-yellow" onclick="applyMarketPriceToCalc({{ mp.price_per_kg }})">Use</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="alert alert-light border text-muted mb-0" data-i18n="no_prices_msg">
+        No verified market prices have been published by Admin yet.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Payment History & Receipts -->
+<div class="bc-card p-4">
+  <h5 class="bc-section-title mb-3"><i class="bi bi-clock-history text-warning"></i> <span data-i18n="payment_history">Payment History &amp; Receipts</span></h5>
+  {% if not current_user %}
+  <p class="text-muted small mb-0">Log in as a Farmer, Dealer, or Admin to view your recorded payment history and download receipts.</p>
+  {% elif payments %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-success">
+        <tr>
+          <th>Receipt No</th>
+          <th>Order / Variety</th>
+          <th>Qty &amp; Rate</th>
+          <th>Total Banana Amount</th>
+          <th>Transport &amp; Deductions</th>
+          <th>Final Farmer Payment</th>
+          <th>Status</th>
+          <th>Receipts</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td class="fw-bold">{{ p.receipt_number }}</td>
+          <td class="small">{{ p.order_code }}<br>{{ p.variety }}</td>
+          <td class="small">{{ "{:,.0f}".format(p.quantity_kg) }} kg<br>₹{{ "{:,.2f}".format(p.agreed_price_per_kg) }}/kg (₹{{ "{:,.0f}".format(p.price_per_tonne) }}/t)</td>
+          <td>₹{{ "{:,.2f}".format(p.total_banana_amount) }}</td>
+          <td class="small">
+            Transport: ₹{{ "{:,.2f}".format(p.transportation_charges) }} ({{ p.transport_paid_by|title }})<br>
+            Other: ₹{{ "{:,.2f}".format(p.other_deductions) }}
+          </td>
+          <td class="fw-bold text-success">₹{{ "{:,.2f}".format(p.final_farmer_payment) }}</td>
+          <td><span class="badge {% if p.payment_status == 'completed' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ p.payment_status|replace('_',' ')|title }}</span></td>
+          <td>
+            <a href="{{ url_for('payment.view_receipt', payment_id=p.id) }}" class="btn btn-sm btn-outline-success">View</a>
+            <a href="{{ url_for('payment.download_receipt_pdf', payment_id=p.id) }}" class="btn btn-sm bc-btn-yellow"><i class="bi bi-download"></i> PDF</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-0">No payment records found in your account yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/calculator.js') }}"></script>
+{% endblock %}

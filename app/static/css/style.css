@@ -1,0 +1,203 @@
+:root {
+  --bc-green-dark: #1b5e20;
+  --bc-green: #2e7d32;
+  --bc-green-light: #e8f5e9;
+  --bc-yellow: #fbc02d;
+  --bc-yellow-soft: #fff8e1;
+  --bc-yellow-bright: #ffd54f;
+  --bc-white: #ffffff;
+  --bc-bg: #f6faf6;
+  --bc-text: #1f2937;
+  --bc-muted: #5b6670;
+  --bc-border: #d8e8d9;
+}
+
+body {
+  background-color: var(--bc-bg);
+  color: var(--bc-text);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bc-navbar {
+  background: linear-gradient(135deg, var(--bc-green-dark) 0%, var(--bc-green) 100%);
+  box-shadow: 0 3px 14px rgba(27, 94, 32, 0.18);
+}
+
+.bc-brand {
+  font-weight: 700;
+  color: var(--bc-white) !important;
+  letter-spacing: 0.2px;
+}
+
+.bc-brand-badge {
+  background: var(--bc-yellow-bright);
+  color: var(--bc-green-dark);
+  border-radius: 10px;
+  padding: 4px 10px;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.bc-hero {
+  background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 60%, #43a047 100%);
+  color: var(--bc-white);
+  border-radius: 20px;
+  padding: 2.5rem 2rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(27, 94, 32, 0.2);
+}
+
+.bc-hero::after {
+  content: "";
+  position: absolute;
+  right: -60px;
+  top: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: rgba(255, 213, 79, 0.18);
+  pointer-events: none;
+}
+
+.bc-btn-yellow {
+  background-color: var(--bc-yellow-bright);
+  color: var(--bc-green-dark);
+  border: none;
+  font-weight: 700;
+}
+
+.bc-btn-yellow:hover,
+.bc-btn-yellow:focus {
+  background-color: var(--bc-yellow);
+  color: var(--bc-green-dark);
+}
+
+.bc-btn-green {
+  background-color: var(--bc-green);
+  color: var(--bc-white);
+  border: none;
+  font-weight: 600;
+}
+
+.bc-btn-green:hover,
+.bc-btn-green:focus {
+  background-color: var(--bc-green-dark);
+  color: var(--bc-white);
+}
+
+.bc-card {
+  background: var(--bc-white);
+  border: 1px solid var(--bc-border);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(27, 94, 32, 0.05);
+}
+
+.bc-stat-card {
+  background: var(--bc-white);
+  border-left: 5px solid var(--bc-green);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  box-shadow: 0 3px 12px rgba(27, 94, 32, 0.06);
+}
+
+.bc-stat-card.yellow-accent {
+  border-left-color: var(--bc-yellow);
+  background: linear-gradient(180deg, #ffffff 0%, var(--bc-yellow-soft) 100%);
+}
+
+.bc-section-title {
+  color: var(--bc-green-dark);
+  font-weight: 700;
+}
+
+.bc-pill-role {
+  background: var(--bc-yellow-soft);
+  color: var(--bc-green-dark);
+  border: 1px solid var(--bc-yellow-bright);
+  font-weight: 600;
+}
+
+.bc-listing-img {
+  height: 190px;
+  width: 100%;
+  object-fit: cover;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+  background-color: var(--bc-green-light);
+}
+
+.bc-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--bc-border);
+}
+
+.bc-stage-stepper {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.65rem;
+}
+
+.bc-stage-item {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 0.7rem;
+  background: var(--bc-white);
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.bc-stage-item.done {
+  background: var(--bc-green-light);
+  border-color: var(--bc-green);
+  color: var(--bc-green-dark);
+  font-weight: 600;
+}
+
+.bc-stage-item.current {
+  background: var(--bc-yellow-soft);
+  border: 2px solid var(--bc-yellow);
+  color: var(--bc-green-dark);
+  font-weight: 700;
+}
+
+.bc-map-box {
+  width: 100%;
+  height: 390px;
+  border-radius: 12px;
+  border: 1px solid var(--bc-border);
+  background: var(--bc-green-light);
+}
+
+.bc-footer {
+  margin-top: auto;
+  background-color: var(--bc-green-dark);
+  color: #e8f5e9;
+  padding: 1.25rem 0;
+  font-size: 0.9rem;
+}
+
+.nav-pills .nav-link.active {
+  background-color: var(--bc-green);
+  color: var(--bc-white);
+}
+
+.nav-pills .nav-link {
+  color: var(--bc-green-dark);
+  font-weight: 600;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}

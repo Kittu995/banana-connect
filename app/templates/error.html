@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} – Banana Connect{% endblock %}
+{% block content %}
+<div class="bc-card p-5 text-center mx-auto" style="max-width: 560px;">
+  <div class="display-4 fw-bold text-success">{{ code }}</div>
+  <p class="lead mt-2">{{ message }}</p>
+  <a href="{{ url_for('main.index') }}" class="btn bc-btn-green mt-3">Back to Home</a>
+</div>
+{% endblock %}

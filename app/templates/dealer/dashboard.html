@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}Dealer Dashboard – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h2 class="bc-section-title mb-0" data-i18n="dealer_dash_title">Dealer &amp; Exporter Dashboard</h2>
+    <small class="text-muted">{{ current_user.company_name or current_user.full_name }} ({{ current_user.mobile }})</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('payment.calculator') }}" class="btn bc-btn-yellow"><i class="bi bi-calculator"></i> Calculator</a>
+    <a href="{{ url_for('tracking.view_trip') }}" class="btn bc-btn-green"><i class="bi bi-geo-alt"></i> Track Shipments</a>
+  </div>
+</div>
+
+<!-- Search & Filter Bananas -->
+<div class="bc-card p-4 mb-4">
+  <h5 class="bc-section-title mb-3"><i class="bi bi-search text-success"></i> <span data-i18n="search_filter">Search &amp; Filter Bananas</span></h5>
+  <form method="get" action="{{ url_for('dealer.dashboard') }}" class="row g-2">
+    <div class="col-md-3">
+      <input type="text" name="variety" value="{{ filters.variety }}" class="form-control" placeholder="Banana Variety (e.g. G9)">
+    </div>
+    <div class="col-md-3">
+      <input type="text" name="location" value="{{ filters.location }}" class="form-control" placeholder="Farm Location / District">
+    </div>
+    <div class="col-md-2">
+      <select name="quality" class="form-select">
+        <option value="">All Grades</option>
+        <option value="Export Grade A" {% if filters.quality == 'Export Grade A' %}selected{% endif %}>Export Grade A</option>
+        <option value="Grade A" {% if filters.quality == 'Grade A' %}selected{% endif %}>Grade A</option>
+        <option value="Grade B" {% if filters.quality == 'Grade B' %}selected{% endif %}>Grade B</option>
+        <option value="Standard" {% if filters.quality == 'Standard' %}selected{% endif %}>Standard</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <input type="number" step="0.01" name="max_price" value="{{ filters.max_price }}" class="form-control" placeholder="Max ₹/kg">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn bc-btn-green flex-fill">Filter</button>
+      <a href="{{ url_for('dealer.dashboard') }}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Available Banana Listings -->
+<h5 class="bc-section-title mb-3">Available Farm Banana Lots ({{ listings|length }})</h5>
+<div class="row g-3 mb-5">
+  {% if listings %}
+    {% for item in listings %}
+    <div class="col-md-6 col-lg-4">
+      <div class="bc-card h-100 d-flex flex-column">
+        {% if item.images %}
+        <img src="{{ url_for('static', filename=item.images[0].image_path) }}" class="bc-listing-img" alt="{{ item.variety }}">
+        {% else %}
+        <div class="bc-listing-img d-flex align-items-center justify-content-center text-success"><i class="bi bi-image fs-1"></i></div>
+        {% endif %}
+
+        <div class="p-3 flex-grow-1 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start">
+            <h6 class="fw-bold text-success mb-1">{{ item.variety }}</h6>
+            <span class="badge bg-warning text-dark">{{ item.quality_grade }}</span>
+          </div>
+          <div class="small text-muted mb-2">
+            <i class="bi bi-person"></i> {{ item.farmer_name }}<br>
+            <i class="bi bi-geo-alt-fill text-danger"></i> {{ item.farm_location }}
+          </div>
+          <div class="small mb-2">
+            Available: <strong>{{ "{:,.0f}".format(item.available_kg) }} kg</strong> ({{ "{:,.2f}".format(item.available_kg / 1000) }} t)<br>
+            Expected Price: <strong class="text-success">₹{{ "{:,.2f}".format(item.expected_price_per_kg) }}/kg</strong> (₹{{ "{:,.0f}".format(item.expected_price_per_kg * 1000) }}/t)<br>
+            Harvest Date: {{ item.harvest_date }}
+          </div>
+          {% if item.images|length > 1 %}
+          <div class="d-flex gap-1 mb-2">
+            {% for img in item.images[1:4] %}
+            <a href="{{ url_for('static', filename=img.image_path) }}" target="_blank">
+              <img src="{{ url_for('static', filename=img.image_path) }}" class="bc-thumb" alt="Photo">
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if item.description %}
+          <p class="small text-muted mb-2">{{ item.description }}</p>
+          {% endif %}
+
+          <div class="mt-auto d-flex flex-wrap gap-2 pt-2 border-top">
+            <a href="tel:{{ clean_phone(item.farmer_mobile) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-telephone"></i> <span data-i18n="call_btn">Call</span></a>
+            <a href="{{ whatsapp_link(item.farmer_mobile, 'Hello ' ~ item.farmer_name ~ ', interested in your ' ~ item.variety ~ ' bananas on Banana Connect.') }}" target="_blank" class="btn btn-sm btn-success"><i class="bi bi-whatsapp"></i> <span data-i18n="whatsapp_btn">WhatsApp</span></a>
+            <button type="button" class="btn btn-sm bc-btn-yellow ms-auto" data-bs-toggle="modal" data-bs-target="#offerModal{{ item.id }}" data-i18n="make_offer">
+              Make Price Offer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Offer Modal -->
+    <div class="modal fade" id="offerModal{{ item.id }}" tabindex="-1">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <form method="post" action="{{ url_for('dealer.make_offer') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="listing_id" value="{{ item.id }}">
+            <div class="modal-header bg-success text-white">
+              <h6 class="modal-title">Make Offer: {{ item.variety }} ({{ item.farmer_name }})</h6>
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Required Quantity (kg) * (Max: {{ item.available_kg }} kg)</label>
+                <input type="number" step="0.01" min="1" max="{{ item.available_kg }}" name="requested_kg" value="{{ item.available_kg }}" class="form-control" required>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-7">
+                  <label class="form-label small fw-semibold">Offered Price (₹) *</label>
+                  <input type="number" step="0.01" min="1" name="offered_price" value="{{ item.expected_price_per_kg }}" class="form-control" required>
+                </div>
+                <div class="col-5">
+                  <label class="form-label small fw-semibold">Unit</label>
+                  <select name="price_unit" class="form-select">
+                    <option value="kg">Per kg</option>
+                    <option value="tonne">Per Tonne</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Transport Charges (₹)</label>
+                  <input type="number" step="0.01" min="0" name="transport_charges" value="0" class="form-control">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Transport Paid By</label>
+                  <select name="transport_paid_by" class="form-select">
+                    <option value="farmer">Farmer</option>
+                    <option value="dealer">Dealer</option>
+                  </select>
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Other Agreed Deductions (₹)</label>
+                <input type="number" step="0.01" min="0" name="other_deductions" value="0" class="form-control">
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Export Warehouse / Port Destination</label>
+                <input type="text" name="export_destination" class="form-control" placeholder="e.g. Krishnapatnam Port / Chennai Cold Hub">
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6"><input type="text" name="dest_latitude" class="form-control form-control-sm" placeholder="Dest Latitude (optional)"></div>
+                <div class="col-6"><input type="text" name="dest_longitude" class="form-control form-control-sm" placeholder="Dest Longitude (optional)"></div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Preferred Vehicle Type</label>
+                <select name="requested_vehicle_type" class="form-select">
+                  <option value="Mini Truck">Mini Truck</option>
+                  <option value="Pickup Van">Pickup Van</option>
+                  <option value="Refrigerated Truck">Refrigerated Truck</option>
+                  <option value="Container Truck">Container Truck</option>
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Notes to Farmer</label>
+                <textarea name="dealer_notes" class="form-control form-control-sm" rows="2"></textarea>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn bc-btn-green">Send Price Offer</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="col-12">
+      <div class="bc-card p-4 text-muted text-center">No banana listings match your filter criteria.</div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Purchase History, Transport & Payment Details -->
+<div class="bc-card p-4 mb-4">
+  <h5 class="bc-section-title mb-3"><i class="bi bi-receipt-cutoff text-warning"></i> Purchase History, Transport &amp; Payments</h5>
+  {% if orders %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-success">
+        <tr>
+          <th>Order</th>
+          <th>Farmer &amp; Produce</th>
+          <th>Qty &amp; Offer</th>
+          <th>Net Farmer Payment</th>
+          <th>Order &amp; Transport</th>
+          <th>Action / Receipt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td>
+            <strong>{{ o.order_code }}</strong><br>
+            <span class="badge bg-warning text-dark">{{ o.status|replace('_', ' ')|title }}</span>
+          </td>
+          <td class="small">
+            <strong>{{ o.farmer_name }}</strong> ({{ o.farmer_mobile }})<br>
+            {{ o.variety }} &bull; {{ o.farm_location }}
+          </td>
+          <td class="small">
+            {{ "{:,.0f}".format(o.requested_kg) }} kg @ ₹{{ "{:,.2f}".format(o.offered_price_per_kg) }}/kg<br>
+            Gross: ₹{{ "{:,.2f}".format(o.gross_amount) }}
+          </td>
+          <td class="small">
+            <strong class="text-success">₹{{ "{:,.2f}".format(o.farmer_net_amount) }}</strong>
+            {% if o.payment_status %}
+            <br><span class="badge bg-light text-dark border">Pay: {{ o.payment_status|replace('_', ' ')|title }}</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if o.trip_code %}
+            Trip: <strong>{{ o.trip_code }}</strong><br>
+            Vehicle: {{ o.vehicle_number or 'Pending assignment' }}<br>
+            <span class="badge bg-success">{{ stage_labels.get(o.trip_stage, o.trip_stage) }}</span>
+            {% else %}
+            <span class="text-muted">Transport not arranged yet</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if o.status == 'accepted' %}
+            <button type="button" class="btn btn-sm bc-btn-yellow mb-1" data-bs-toggle="modal" data-bs-target="#arrangeModal{{ o.id }}" data-i18n="arrange_transport">
+              Confirm &amp; Arrange Transport
+            </button>
+            {% endif %}
+            {% if o.trip_code %}
+            <a href="{{ url_for('tracking.view_trip', trip_code=o.trip_code) }}" class="btn btn-sm bc-btn-green mb-1">Track GPS</a>
+            {% endif %}
+            {% if o.payment_id %}
+            <a href="{{ url_for('payment.view_receipt', payment_id=o.payment_id) }}" class="btn btn-sm btn-outline-success mb-1">Receipt</a>
+            <a href="{{ url_for('payment.download_receipt_pdf', payment_id=o.payment_id) }}" class="btn btn-sm btn-outline-dark mb-1">PDF</a>
+            {% endif %}
+          </td>
+        </tr>
+
+        {% if o.status == 'accepted' %}
+        <div class="modal fade" id="arrangeModal{{ o.id }}" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <form method="post" action="{{ url_for('dealer.confirm_purchase_and_arrange_transport', order_id=o.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header bg-success text-white">
+                  <h6 class="modal-title">Confirm Purchase &amp; Arrange Van/Truck ({{ o.order_code }})</h6>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Vehicle Type *</label>
+                    <select name="vehicle_type" class="form-select" required>
+                      <option value="Mini Truck" {% if o.requested_vehicle_type == 'Mini Truck' %}selected{% endif %}>Mini Truck</option>
+                      <option value="Pickup Van" {% if o.requested_vehicle_type == 'Pickup Van' %}selected{% endif %}>Pickup Van</option>
+                      <option value="Refrigerated Truck" {% if o.requested_vehicle_type == 'Refrigerated Truck' %}selected{% endif %}>Refrigerated Truck</option>
+                      <option value="Container Truck" {% if o.requested_vehicle_type == 'Container Truck' %}selected{% endif %}>Container Truck</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label small fw-semibold">Export Warehouse / Port Destination *</label>
+                    <input type="text" name="export_destination" value="{{ o.export_destination or '' }}" class="form-control" placeholder="Export warehouse or seaport address" required>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-6"><input type="text" name="dest_latitude" value="{{ o.dest_latitude or '' }}" class="form-control form-control-sm" placeholder="Dest Latitude (optional)"></div>
+                    <div class="col-6"><input type="text" name="dest_longitude" value="{{ o.dest_longitude or '' }}" class="form-control form-control-sm" placeholder="Dest Longitude (optional)"></div>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                  <button type="submit" class="btn bc-btn-green">Confirm Purchase &amp; Request Vehicle</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-0">You have not placed any offers yet.</p>
+  {% endif %}
+</div>
+
+<!-- Complaints -->
+<div class="bc-card p-4">
+  <h5 class="bc-section-title mb-3" data-i18n="submit_complaint">Submit Complaint / Support Request</h5>
+  <form method="post" action="{{ url_for('main.submit_complaint') }}" class="row g-2 mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-4"><input type="text" name="subject" class="form-control form-control-sm" placeholder="Subject" required></div>
+    <div class="col-md-6"><input type="text" name="message" class="form-control form-control-sm" placeholder="Describe issue..." required></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm bc-btn-green w-100">Submit</button></div>
+  </form>
+  {% for c in complaints %}
+  <div class="border-top pt-2 mt-2 small">
+    <strong>{{ c.subject }}</strong> <span class="badge bg-secondary">{{ c.status }}</span> &ndash; {{ c.message }}
+    {% if c.admin_response %}<div class="text-success">Admin: {{ c.admin_response }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

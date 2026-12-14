@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Payment Receipt {{ payment.receipt_number }} – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+  <a href="{{ url_for('payment.calculator') }}" class="btn btn-outline-success"><i class="bi bi-arrow-left"></i> Back to Payments</a>
+  <div class="d-flex gap-2">
+    <button onclick="window.print()" class="btn btn-outline-dark"><i class="bi bi-printer"></i> Print Receipt</button>
+    <a href="{{ url_for('payment.download_receipt_pdf', payment_id=payment.id) }}" class="btn bc-btn-yellow"><i class="bi bi-download"></i> Download PDF Receipt</a>
+  </div>
+</div>
+
+<div class="bc-card p-4 p-md-5 mx-auto" style="max-width: 820px;">
+  <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
+    <div>
+      <h3 class="bc-section-title mb-0">Banana Connect &ndash; Payment Receipt</h3>
+      <div class="small text-muted">Farmer to Export Market Trade Settlement</div>
+    </div>
+    <div class="text-end">
+      <div class="fw-bold">Receipt: {{ payment.receipt_number }}</div>
+      <div class="small text-muted">Order: {{ payment.order_code }}</div>
+      <span class="badge {% if payment.payment_status == 'completed' %}bg-success{% else %}bg-warning text-dark{% endif %} mt-1">
+        {{ payment.payment_status|replace('_', ' ')|title }}
+      </span>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4 small">
+    <div class="col-md-6">
+      <div class="p-3 bg-light rounded">
+        <div class="fw-bold text-success mb-1">Farmer Details</div>
+        <div>Name: <strong>{{ payment.farmer_name }}</strong></div>
+        <div>Mobile: {{ payment.farmer_mobile }}</div>
+        <div>Farm Location: {{ payment.farm_location or '-' }}</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="p-3 bg-light rounded">
+        <div class="fw-bold text-success mb-1">Dealer / Exporter Details</div>
+        <div>Name: <strong>{{ payment.company_name or payment.dealer_name }}</strong></div>
+        <div>Mobile: {{ payment.dealer_mobile }}</div>
+        <div>Destination: {{ payment.export_destination or '-' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <table class="table table-bordered align-middle">
+    <thead class="table-success">
+      <tr><th>Item / Description</th><th class="text-end">Amount / Value</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Banana Variety &amp; Quality</td><td class="text-end">{{ payment.variety }} ({{ payment.quality_grade }})</td></tr>
+      <tr><td>Quantity</td><td class="text-end">{{ "{:,.2f}".format(payment.quantity_kg) }} kg ({{ "{:,.3f}".format(payment.quantity_kg / 1000) }} tonnes)</td></tr>
+      <tr><td>Agreed Price per kg</td><td class="text-end">₹{{ "{:,.2f}".format(payment.agreed_price_per_kg) }}</td></tr>
+      <tr><td>Price per Tonne</td><td class="text-end">₹{{ "{:,.2f}".format(payment.price_per_tonne) }}</td></tr>
+      <tr><td>Total Banana Amount</td><td class="text-end fw-semibold">₹{{ "{:,.2f}".format(payment.total_banana_amount) }}</td></tr>
+      <tr><td>Transportation Charges (Paid by {{ payment.transport_paid_by|title }})</td><td class="text-end">₹{{ "{:,.2f}".format(payment.transportation_charges) }}</td></tr>
+      <tr><td>Other Agreed Deductions</td><td class="text-end">₹{{ "{:,.2f}".format(payment.other_deductions) }}</td></tr>
+      <tr class="table-warning">
+        <th class="fs-5 text-success">Final Farmer Net Payment</th>
+        <th class="text-end fs-5 text-success">₹{{ "{:,.2f}".format(payment.final_farmer_payment) }}</th>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="small text-muted d-flex flex-wrap justify-content-between mt-3">
+    <div>Payment Method: <strong>{{ payment.payment_method or 'Pending' }}</strong> | Ref: <strong>{{ payment.transaction_ref or 'Pending' }}</strong></div>
+    <div>Date: {{ payment.paid_at or payment.created_at }}</div>
+  </div>
+</div>
+{% endblock %}

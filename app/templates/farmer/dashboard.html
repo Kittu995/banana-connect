@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block title %}Farmer Dashboard – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h2 class="bc-section-title mb-0" data-i18n="farmer_dash_title">Farmer Dashboard</h2>
+    <small class="text-muted">Welcome, {{ current_user.full_name }} ({{ current_user.mobile }})</small>
+  </div>
+  <a href="{{ url_for('payment.calculator') }}" class="btn bc-btn-yellow"><i class="bi bi-calculator"></i> Open Price Calculator</a>
+</div>
+
+<!-- Earnings & Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="bc-stat-card">
+      <div class="small text-muted" data-i18n="total_earned">Total Amount Earned</div>
+      <div class="fs-4 fw-bold text-success">₹{{ "{:,.2f}".format(total_earned) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card yellow-accent">
+      <div class="small text-muted" data-i18n="pending_payments">Pending Payments</div>
+      <div class="fs-4 fw-bold text-dark">₹{{ "{:,.2f}".format(total_pending) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card">
+      <div class="small text-muted">Active Banana Listings</div>
+      <div class="fs-4 fw-bold text-success">{{ listings|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="bc-stat-card yellow-accent">
+      <div class="small text-muted">Purchase Offers Received</div>
+      <div class="fs-4 fw-bold text-dark">{{ offers|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Upload Banana Listing -->
+  <div class="col-lg-5">
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-camera-fill text-warning"></i> <span data-i18n="upload_listing">Add Banana Listing</span></h5>
+      <form method="post" action="{{ url_for('farmer.create_listing') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Banana Variety *</label>
+            <select name="variety" class="form-select" required>
+              <option value="Grand Naine (G9)">Grand Naine (G9)</option>
+              <option value="Cavendish">Cavendish</option>
+              <option value="Robusta">Robusta</option>
+              <option value="Yelakki / Elakki">Yelakki / Elakki</option>
+              <option value="Nendran">Nendran</option>
+              <option value="Red Banana">Red Banana</option>
+              <option value="Poovan">Poovan</option>
+              <option value="Karpooravalli">Karpooravalli</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Quality Grade *</label>
+            <select name="quality_grade" class="form-select" required>
+              <option value="Export Grade A">Export Grade A</option>
+              <option value="Grade A">Grade A</option>
+              <option value="Grade B">Grade B</option>
+              <option value="Standard">Standard</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label small fw-semibold">Quantity *</label>
+            <input type="number" step="0.01" min="1" name="quantity_value" class="form-control" placeholder="e.g. 5000" required>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Unit</label>
+            <select name="quantity_unit" class="form-select">
+              <option value="kg">Kilograms (kg)</option>
+              <option value="tonne">Tonnes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label small fw-semibold">Expected Price (₹) *</label>
+            <input type="number" step="0.01" min="1" name="price_value" class="form-control" placeholder="e.g. 20" required>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Per</label>
+            <select name="price_unit" class="form-select">
+              <option value="kg">Per kg</option>
+              <option value="tonne">Per Tonne</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Harvest Date *</label>
+          <input type="date" name="harvest_date" class="form-control" required>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Farm Location *</label>
+          <div class="input-group">
+            <input type="text" name="farm_location" class="form-control" value="{{ current_user.location_text or '' }}" placeholder="Village, Mandal, District" required>
+            <button type="button" class="btn btn-outline-success" onclick="captureBrowserGPS('farmLat', 'farmLng', 'farmGpsMsg')">
+              <i class="bi bi-geo-alt-fill"></i> GPS
+            </button>
+          </div>
+          <div class="row g-2 mt-1">
+            <div class="col-6"><input type="text" name="farm_latitude" id="farmLat" value="{{ current_user.latitude or '' }}" class="form-control form-control-sm" placeholder="Latitude"></div>
+            <div class="col-6"><input type="text" name="farm_longitude" id="farmLng" value="{{ current_user.longitude or '' }}" class="form-control form-control-sm" placeholder="Longitude"></div>
+          </div>
+          <small id="farmGpsMsg" class="text-muted"></small>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Notes (optional)</label>
+          <textarea name="description" class="form-control form-control-sm" rows="2" placeholder="Bunch size, packing preference, road access..."></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Upload Banana Photos (Phone Camera or Gallery)</label>
+          <div class="d-flex gap-2 mb-2">
+            <label class="btn btn-sm bc-btn-yellow flex-fill">
+              <i class="bi bi-camera"></i> <span data-i18n="camera_capture">Capture from Phone Camera</span>
+              <input type="file" name="images" accept="image/*" capture="environment" class="d-none" onchange="previewSelectedImages(this, 'imgPreviewCam')">
+            </label>
+            <label class="btn btn-sm btn-outline-success flex-fill">
+              <i class="bi bi-images"></i> <span data-i18n="gallery_select">Select from Gallery</span>
+              <input type="file" name="images" accept="image/*" multiple class="d-none" onchange="previewSelectedImages(this, 'imgPreviewGal')">
+            </label>
+          </div>
+          <div id="imgPreviewCam" class="d-flex flex-wrap"></div>
+          <div id="imgPreviewGal" class="d-flex flex-wrap"></div>
+        </div>
+
+        <button type="submit" class="btn bc-btn-green w-100">Publish Banana Listing</button>
+      </form>
+    </div>
+
+    <!-- Verified Market Prices -->
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-graph-up text-success"></i> <span data-i18n="market_prices_title">Verified Banana Market Prices</span></h5>
+      {% if market_prices %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-success">
+            <tr><th>Variety</th><th>Market</th><th>₹/kg</th><th>₹/Tonne</th></tr>
+          </thead>
+          <tbody>
+            {% for mp in market_prices %}
+            <tr>
+              <td><strong>{{ mp.variety }}</strong><br><small class="text-muted">{{ mp.quality_grade }}</small></td>
+              <td class="small">{{ mp.market_name }}<br><span class="text-muted">{{ mp.effective_date }}</span></td>
+              <td class="fw-bold text-success">₹{{ "{:,.2f}".format(mp.price_per_kg) }}</td>
+              <td>₹{{ "{:,.2f}".format(mp.price_per_tonne) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0" data-i18n="no_prices_msg">No verified market prices have been published by Admin yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right Column: Offers, Listings, Transport Tracking, Payments -->
+  <div class="col-lg-7">
+    <!-- Dealer Offers -->
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-envelope-paper-fill text-warning"></i> <span data-i18n="offers_received">Dealer Purchase Requests &amp; Offers</span></h5>
+      {% if offers %}
+        {% for o in offers %}
+        <div class="border rounded-3 p-3 mb-3 bg-light">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+              <span class="badge bg-success">{{ o.order_code }}</span>
+              <strong class="ms-1">{{ o.variety }} ({{ o.quality_grade }})</strong>
+              <div class="small text-muted mt-1">
+                Dealer: <strong>{{ o.company_name or o.dealer_name }}</strong> ({{ o.dealer_mobile }})
+              </div>
+            </div>
+            <span class="badge bg-warning text-dark text-uppercase">{{ o.status|replace('_', ' ') }}</span>
+          </div>
+
+          <div class="row g-2 small mt-2">
+            <div class="col-6 col-sm-3">Qty: <strong>{{ "{:,.0f}".format(o.requested_kg) }} kg</strong></div>
+            <div class="col-6 col-sm-3">Offer: <strong>₹{{ "{:,.2f}".format(o.offered_price_per_kg) }}/kg</strong></div>
+            <div class="col-6 col-sm-3">Gross: <strong>₹{{ "{:,.2f}".format(o.gross_amount) }}</strong></div>
+            <div class="col-6 col-sm-3">Net to You: <strong class="text-success">₹{{ "{:,.2f}".format(o.farmer_net_amount) }}</strong></div>
+          </div>
+          <div class="small text-muted mt-1">
+            Transport: ₹{{ "{:,.2f}".format(o.transport_charges) }} (Paid by {{ o.transport_paid_by|title }})
+            {% if o.export_destination %} | Dest: {{ o.export_destination }}{% endif %}
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <a href="tel:{{ clean_phone(o.dealer_mobile) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-telephone"></i> <span data-i18n="call_btn">Call</span></a>
+            <a href="{{ whatsapp_link(o.dealer_mobile, 'Hello regarding Banana Connect order ' ~ o.order_code) }}" target="_blank" class="btn btn-sm btn-success"><i class="bi bi-whatsapp"></i> <span data-i18n="whatsapp_btn">WhatsApp</span></a>
+
+            {% if o.status == 'offer_pending' %}
+            <form method="post" action="{{ url_for('farmer.respond_offer', order_id=o.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="accept">
+              <button type="submit" class="btn btn-sm bc-btn-yellow" data-i18n="accept_offer">Accept Offer</button>
+            </form>
+            <form method="post" action="{{ url_for('farmer.respond_offer', order_id=o.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="reject">
+              <button type="submit" class="btn btn-sm btn-outline-danger" data-i18n="reject_offer">Reject</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted small mb-0">No dealer purchase requests received yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Track Pickup Vehicles -->
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-truck text-success"></i> Track Vehicle Collecting Your Bananas</h5>
+      {% if trips %}
+        {% for t in trips %}
+        <div class="border rounded-3 p-3 mb-2 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+          <div>
+            <strong>{{ t.trip_code }}</strong> &bull; {{ t.variety }} ({{ "{:,.0f}".format(t.requested_kg) }} kg)
+            <div class="small text-muted">
+              Vehicle: <strong>{{ t.vehicle_number or 'Pending assignment' }}</strong>
+              {% if t.driver_name %} | Driver: {{ t.driver_name }} ({{ t.driver_mobile }}){% endif %}
+            </div>
+            <span class="badge bg-success mt-1">{{ stage_labels.get(t.stage, t.stage) }}</span>
+          </div>
+          <div class="d-flex gap-2">
+            {% if t.driver_mobile %}
+            <a href="tel:{{ clean_phone(t.driver_mobile) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-telephone"></i></a>
+            {% endif %}
+            <a href="{{ url_for('tracking.view_trip', trip_code=t.trip_code) }}" class="btn btn-sm bc-btn-green" data-i18n="track_vehicle">Track Vehicle</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted small mb-0">No pickup vehicles assigned yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- My Banana Listings -->
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-box-seam text-success"></i> My Uploaded Banana Listings</h5>
+      {% if listings %}
+        {% for item in listings %}
+        <div class="border rounded-3 p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <strong>{{ item.variety }}</strong> <span class="badge bg-warning text-dark">{{ item.quality_grade }}</span>
+              <div class="small text-muted">{{ item.farm_location }} | Harvest: {{ item.harvest_date }}</div>
+              <div class="small mt-1">
+                Available: <strong>{{ "{:,.0f}".format(item.available_kg) }} / {{ "{:,.0f}".format(item.quantity_kg) }} kg</strong> |
+                Expected: <strong class="text-success">₹{{ "{:,.2f}".format(item.expected_price_per_kg) }}/kg</strong>
+              </div>
+            </div>
+            <form method="post" action="{{ url_for('farmer.delete_listing', listing_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+          {% if item.images %}
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            {% for img in item.images %}
+            <img src="{{ url_for('static', filename=img.image_path) }}" class="bc-thumb" alt="Banana photo">
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted small mb-0">You have not uploaded any banana listings yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Payment History -->
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-cash-coin text-warning"></i> <span data-i18n="payment_history">Payment History &amp; Receipts</span></h5>
+      {% if payments %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-success">
+            <tr><th>Receipt</th><th>Order</th><th>Net Payment</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="fw-semibold">{{ p.receipt_number }}</td>
+              <td class="small">{{ p.order_code }}<br>{{ p.variety }}</td>
+              <td class="fw-bold text-success">₹{{ "{:,.2f}".format(p.final_farmer_payment) }}</td>
+              <td><span class="badge {% if p.payment_status == 'completed' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ p.payment_status|replace('_',' ')|title }}</span></td>
+              <td>
+                <a href="{{ url_for('payment.view_receipt', payment_id=p.id) }}" class="btn btn-xs btn-sm btn-outline-success">View</a>
+                <a href="{{ url_for('payment.download_receipt_pdf', payment_id=p.id) }}" class="btn btn-xs btn-sm bc-btn-yellow"><i class="bi bi-download"></i> PDF</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted small mb-0">No payments recorded yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Complaints -->
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3"><i class="bi bi-chat-square-text text-success"></i> <span data-i18n="submit_complaint">Submit Complaint / Support Request</span></h5>
+      <form method="post" action="{{ url_for('main.submit_complaint') }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="mb-2">
+          <input type="text" name="subject" class="form-control form-control-sm" placeholder="Subject (e.g. Payment delay, Pickup timing)" required>
+        </div>
+        <div class="mb-2">
+          <textarea name="message" class="form-control form-control-sm" rows="2" placeholder="Describe your issue..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-sm bc-btn-green">Send to Admin</button>
+      </form>
+      {% for c in complaints %}
+      <div class="border-top pt-2 mt-2 small">
+        <strong>{{ c.subject }}</strong> <span class="badge bg-secondary">{{ c.status }}</span>
+        <div class="text-muted">{{ c.message }}</div>
+        {% if c.admin_response %}
+        <div class="text-success mt-1"><strong>Admin Reply:</strong> {{ c.admin_response }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

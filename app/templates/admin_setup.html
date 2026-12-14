@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Initial Admin Setup – Banana Connect{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="bc-card p-4">
+      <span class="badge bg-warning text-dark mb-2">One-Time Setup</span>
+      <h3 class="bc-section-title">Create Initial Admin Account</h3>
+      <p class="small text-muted">Available only while no Admin account exists in the database.</p>
+      <form method="post" action="{{ url_for('auth.admin_setup') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Admin Full Name</label>
+          <input type="text" name="full_name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Admin Mobile Number</label>
+          <input type="tel" name="mobile" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Password (min 8 chars)</label>
+          <input type="password" name="password" class="form-control" minlength="8" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Confirm Password</label>
+          <input type="password" name="confirm_password" class="form-control" minlength="8" required>
+        </div>
+        <button type="submit" class="btn bc-btn-green w-100 btn-lg">Create Admin Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

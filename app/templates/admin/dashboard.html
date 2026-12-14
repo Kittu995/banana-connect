@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – Banana Connect{% endblock %}
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h2 class="bc-section-title mb-0" data-i18n="admin_dash_title">Admin Control Center</h2>
+    <small class="text-muted">Manage users, verified market prices, images, orders, vehicles, payments &amp; complaints</small>
+  </div>
+  <a href="{{ url_for('tracking.view_trip') }}" class="btn bc-btn-green"><i class="bi bi-broadcast"></i> Monitor Live Tracking</a>
+</div>
+
+<!-- Total Business Transactions Overview -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="bc-stat-card">
+      <div class="small text-muted">Users (F / D / Dr)</div>
+      <div class="fs-5 fw-bold text-success">{{ stats.farmers }} / {{ stats.dealers }} / {{ stats.drivers }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bc-stat-card yellow-accent">
+      <div class="small text-muted">Total Trade Volume</div>
+      <div class="fs-5 fw-bold">{{ "{:,.0f}".format(stats.total_kg_traded) }} kg</div>
+      <small class="text-muted">{{ stats.total_orders }} total orders</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bc-stat-card">
+      <div class="small text-muted">Total Business GMV</div>
+      <div class="fs-5 fw-bold text-success">₹{{ "{:,.2f}".format(stats.total_gmv) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="bc-stat-card yellow-accent">
+      <div class="small text-muted">Payouts (Done / Pending)</div>
+      <div class="fs-6 fw-bold text-success">₹{{ "{:,.0f}".format(stats.completed_payouts) }}</div>
+      <small class="text-muted">Pending: ₹{{ "{:,.0f}".format(stats.pending_payouts) }} | Complaints: {{ stats.open_complaints }}</small>
+    </div>
+  </div>
+</div>
+
+<!-- Navigation Pills -->
+<ul class="nav nav-pills mb-3 gap-1" id="adminTabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabPrices" type="button">Market Prices</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabOrders" type="button">Purchases &amp; Vehicles</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPayments" type="button">Farmer Payments</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabUsers" type="button">Users ({{ users|length }})</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabImages" type="button">Images ({{ listing_images|length }})</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabComplaints" type="button">Complaints ({{ complaints|length }})</button></li>
+</ul>
+
+<div class="tab-content">
+  <!-- 1. Update Daily Banana Market Prices -->
+  <div class="tab-pane fade show active" id="tabPrices">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="bc-card p-4">
+          <h5 class="bc-section-title mb-3">Publish Verified Daily Price</h5>
+          <form method="post" action="{{ url_for('admin.save_market_price') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Variety *</label>
+              <select name="variety" class="form-select" required>
+                <option value="Grand Naine (G9)">Grand Naine (G9)</option>
+                <option value="Cavendish">Cavendish</option>
+                <option value="Robusta">Robusta</option>
+                <option value="Yelakki / Elakki">Yelakki / Elakki</option>
+                <option value="Nendran">Nendran</option>
+                <option value="Red Banana">Red Banana</option>
+                <option value="Poovan">Poovan</option>
+                <option value="Karpooravalli">Karpooravalli</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Quality Grade *</label>
+              <select name="quality_grade" class="form-select" required>
+                <option value="Export Grade A">Export Grade A</option>
+                <option value="Grade A">Grade A</option>
+                <option value="Grade B">Grade B</option>
+                <option value="Standard">Standard</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Market / Mandi / Export Hub *</label>
+              <input type="text" name="market_name" class="form-control" placeholder="e.g. Ravulapalem APMC / Chennai Port" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Verified Price per kg (₹) *</label>
+              <input type="number" step="0.01" min="1" name="price_per_kg" class="form-control" placeholder="Auto-computes ₹/tonne" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Verified Data Source *</label>
+              <input type="text" name="verified_source" class="form-control" placeholder="e.g. Agmarknet / APMC Official Bulletin" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Effective Date *</label>
+              <input type="date" name="effective_date" class="form-control" required>
+            </div>
+            <button type="submit" class="btn bc-btn-green w-100">Publish Verified Price</button>
+          </form>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <div class="bc-card p-4">
+          <h5 class="bc-section-title mb-3">Published Market Prices</h5>
+          {% if market_prices %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-success">
+                <tr><th>Variety</th><th>Market</th><th>₹/kg</th><th>₹/Tonne</th><th>Source &amp; Date</th><th></th></tr>
+              </thead>
+              <tbody>
+                {% for mp in market_prices %}
+                <tr>
+                  <td><strong>{{ mp.variety }}</strong><br><small>{{ mp.quality_grade }}</small></td>
+                  <td class="small">{{ mp.market_name }}</td>
+                  <td class="fw-bold text-success">₹{{ "{:,.2f}".format(mp.price_per_kg) }}</td>
+                  <td>₹{{ "{:,.2f}".format(mp.price_per_tonne) }}</td>
+                  <td class="small">{{ mp.verified_source }}<br><span class="text-muted">{{ mp.effective_date }}</span></td>
+                  <td>
+                    <form method="post" action="{{ url_for('admin.delete_market_price', price_id=mp.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0">No market prices published yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Monitor Purchases & Assign Transportation Vehicles -->
+  <div class="tab-pane fade" id="tabOrders">
+    <div class="bc-card p-4 mb-4">
+      <h5 class="bc-section-title mb-3">Assign Transportation Vehicles &amp; Monitor Live Trips</h5>
+      {% if trips %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-success">
+            <tr><th>Trip / Order</th><th>Route</th><th>Driver &amp; Vehicle</th><th>Stage</th><th>Assign Driver</th></tr>
+          </thead>
+          <tbody>
+            {% for t in trips %}
+            <tr>
+              <td class="small"><strong>{{ t.trip_code }}</strong><br>{{ t.order_code }} ({{ "{:,.0f}".format(t.requested_kg) }} kg)</td>
+              <td class="small"><strong>From:</strong> {{ t.pickup_location }}<br><strong>To:</strong> {{ t.delivery_location }}</td>
+              <td class="small">
+                {% if t.driver_name %}
+                <strong>{{ t.vehicle_number }}</strong><br>{{ t.driver_name }} ({{ t.driver_mobile }})
+                {% else %}
+                <span class="text-danger fw-semibold">Unassigned</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge bg-success">{{ stage_labels.get(t.stage, t.stage) }}</span><br>
+                <a href="{{ url_for('tracking.view_trip', trip_code=t.trip_code) }}" class="small">Live Map</a>
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('admin.assign_driver', trip_id=t.id) }}" class="d-flex gap-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <select name="driver_id" class="form-select form-select-sm" required>
+                    <option value="">Select Driver</option>
+                    {% for dr in drivers %}
+                    <option value="{{ dr.id }}" {% if t.driver_id == dr.id %}selected{% endif %}>{{ dr.full_name }} ({{ dr.vehicle_number }})</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm bc-btn-yellow">Assign</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No transport trips created yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3">All Purchases &amp; Sales</h5>
+      {% if orders %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-success">
+            <tr><th>Order</th><th>Farmer</th><th>Dealer</th><th>Produce</th><th>Gross / Net</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for o in orders %}
+            <tr>
+              <td class="small fw-bold">{{ o.order_code }}</td>
+              <td class="small">{{ o.farmer_name }}</td>
+              <td class="small">{{ o.company_name or o.dealer_name }}</td>
+              <td class="small">{{ o.variety }} ({{ "{:,.0f}".format(o.requested_kg) }} kg @ ₹{{ o.offered_price_per_kg }})</td>
+              <td class="small">₹{{ "{:,.2f}".format(o.gross_amount) }} / <strong class="text-success">₹{{ "{:,.2f}".format(o.farmer_net_amount) }}</strong></td>
+              <td><span class="badge bg-warning text-dark">{{ o.status|replace('_',' ')|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No orders placed yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 3. Manage Farmer Payments -->
+  <div class="tab-pane fade" id="tabPayments">
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3">Manage Farmer Payments &amp; Deductions</h5>
+      {% if payments %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-success">
+            <tr><th>Receipt / Order</th><th>Farmer &amp; Dealer</th><th>Gross &amp; Final Net</th><th>Update Charges &amp; Status</th><th>Receipt</th></tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="small"><strong>{{ p.receipt_number }}</strong><br>{{ p.order_code }}<br><span class="badge {% if p.payment_status == 'completed' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ p.payment_status }}</span></td>
+              <td class="small">F: {{ p.farmer_name }}<br>D: {{ p.company_name or p.dealer_name }}</td>
+              <td class="small">Total: ₹{{ "{:,.2f}".format(p.total_banana_amount) }}<br>Final: <strong class="text-success">₹{{ "{:,.2f}".format(p.final_farmer_payment) }}</strong></td>
+              <td>
+                <form method="post" action="{{ url_for('admin.update_payment', payment_id=p.id) }}" class="row g-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <div class="col-4"><input type="number" step="0.01" name="transportation_charges" value="{{ p.transportation_charges }}" class="form-control form-control-sm" title="Transport Charges"></div>
+                  <div class="col-4">
+                    <select name="transport_paid_by" class="form-select form-select-sm">
+                      <option value="farmer" {% if p.transport_paid_by == 'farmer' %}selected{% endif %}>By Farmer</option>
+                      <option value="dealer" {% if p.transport_paid_by == 'dealer' %}selected{% endif %}>By Dealer</option>
+                    </select>
+                  </div>
+                  <div class="col-4"><input type="number" step="0.01" name="other_deductions" value="{{ p.other_deductions }}" class="form-control form-control-sm" title="Other Deductions"></div>
+                  <div class="col-4">
+                    <select name="payment_status" class="form-select form-select-sm">
+                      <option value="pending" {% if p.payment_status == 'pending' %}selected{% endif %}>Pending</option>
+                      <option value="partially_paid" {% if p.payment_status == 'partially_paid' %}selected{% endif %}>Partially Paid</option>
+                      <option value="completed" {% if p.payment_status == 'completed' %}selected{% endif %}>Completed</option>
+                    </select>
+                  </div>
+                  <div class="col-4"><input type="text" name="payment_method" value="{{ p.payment_method or '' }}" class="form-control form-control-sm" placeholder="NEFT/UPI"></div>
+                  <div class="col-4"><input type="text" name="transaction_ref" value="{{ p.transaction_ref or '' }}" class="form-control form-control-sm" placeholder="UTR/Ref"></div>
+                  <div class="col-12"><button type="submit" class="btn btn-xs btn-sm bc-btn-green w-100">Save Payment</button></div>
+                </form>
+              </td>
+              <td>
+                <a href="{{ url_for('payment.view_receipt', payment_id=p.id) }}" class="btn btn-sm btn-outline-success">View</a>
+                <a href="{{ url_for('payment.download_receipt_pdf', payment_id=p.id) }}" class="btn btn-sm bc-btn-yellow">PDF</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No payment records generated yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 4. Manage Farmers, Dealers and Drivers -->
+  <div class="tab-pane fade" id="tabUsers">
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3">Registered Farmers, Dealers &amp; Drivers</h5>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-success">
+            <tr><th>Role</th><th>Name &amp; Mobile</th><th>Details</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td><span class="badge bg-warning text-dark text-uppercase">{{ u.role }}</span></td>
+              <td class="small"><strong>{{ u.full_name }}</strong><br>{{ u.mobile }}</td>
+              <td class="small">
+                {{ u.location_text or '-' }}
+                {% if u.company_name %}<br>Company: {{ u.company_name }}{% endif %}
+                {% if u.vehicle_number %}<br>Vehicle: {{ u.vehicle_number }} ({{ u.vehicle_type }}){% endif %}
+              </td>
+              <td class="small">
+                {% if u.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-danger">Disabled</span>{% endif %}
+                {% if u.is_verified %}<span class="badge bg-primary">Verified</span>{% endif %}
+              </td>
+              <td class="d-flex gap-1">
+                <form method="post" action="{{ url_for('admin.toggle_user', user_id=u.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="toggle_active">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.toggle_user', user_id=u.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="toggle_verify">
+                  <button type="submit" class="btn btn-sm bc-btn-green">{{ 'Unverify' if u.is_verified else 'Verify' }}</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Manage Uploaded Banana Images -->
+  <div class="tab-pane fade" id="tabImages">
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3">Uploaded Banana Images</h5>
+      {% if listing_images %}
+      <div class="row g-3">
+        {% for img in listing_images %}
+        <div class="col-6 col-md-3">
+          <div class="border rounded p-2 text-center h-100">
+            <img src="{{ url_for('static', filename=img.image_path) }}" class="img-fluid rounded mb-2" style="height: 130px; object-fit: cover;" alt="Banana image">
+            <div class="small fw-semibold">{{ img.variety }}</div>
+            <div class="small text-muted">{{ img.farmer_name }}</div>
+            <div class="d-flex justify-content-center gap-1 mt-2">
+              <form method="post" action="{{ url_for('admin.moderate_image', image_id=img.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="toggle">
+                <button type="submit" class="btn btn-sm {{ 'btn-outline-warning' if img.is_approved else 'bc-btn-green' }}">{{ 'Hide' if img.is_approved else 'Approve' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.moderate_image', image_id=img.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="delete">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No banana images uploaded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 6. Handle Complaints -->
+  <div class="tab-pane fade" id="tabComplaints">
+    <div class="bc-card p-4">
+      <h5 class="bc-section-title mb-3">Support &amp; Complaints</h5>
+      {% if complaints %}
+        {% for c in complaints %}
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex justify-content-between">
+            <strong>{{ c.subject }}</strong>
+            <span class="badge bg-warning text-dark">{{ c.status|replace('_',' ')|title }}</span>
+          </div>
+          <div class="small text-muted">{{ c.full_name }} ({{ c.role|title }}, {{ c.mobile }}) &bull; {{ c.created_at }}</div>
+          <p class="small mt-2 mb-2">{{ c.message }}</p>
+          <form method="post" action="{{ url_for('admin.handle_complaint', complaint_id=c.id) }}" class="row g-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="col-md-3">
+              <select name="status" class="form-select form-select-sm">
+                <option value="open" {% if c.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="in_progress" {% if c.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                <option value="resolved" {% if c.status == 'resolved' %}selected{% endif %}>Resolved</option>
+              </select>
+            </div>
+            <div class="col-md-7">
+              <input type="text" name="admin_response" value="{{ c.admin_response or '' }}" class="form-control form-control-sm" placeholder="Admin resolution note...">
+            </div>
+            <div class="col-md-2">
+              <button type="submit" class="btn btn-sm bc-btn-green w-100">Update</button>
+            </div>
+          </form>
+        </div>
+        {% endfor %}
+      {% else %}
+      <p class="text-muted small mb-0">No complaints submitted yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
