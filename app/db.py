@@ -57,6 +57,10 @@ def init_database_from_schema(app):
     with open(schema_path, "r", encoding="utf-8") as f:
         sql_script = f.read()
 
+    db_name = app.config["MYSQL_DATABASE"]
+    if not db_name or "`" in db_name:
+        raise ValueError(f"Invalid MYSQL_DATABASE name: {db_name!r}")
+
     conn = pymysql.connect(
         host=app.config["MYSQL_HOST"],
         port=app.config["MYSQL_PORT"],
@@ -68,7 +72,22 @@ def init_database_from_schema(app):
     try:
         statements = [s.strip() for s in sql_script.split(";") if s.strip()]
         with conn.cursor() as cur:
+            cur.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+            cur.execute(f"USE `{db_name}`")
             for stmt in statements:
-                cur.execute(stmt)
+                non_comment_lines = [
+                    line for line in stmt.splitlines()
+                    if not line.lstrip().startswith("--")
+                ]
+                cleaned = "\n".join(non_comment_lines).strip()
+                if not cleaned:
+                    continue
+                upper = cleaned.upper()
+                if upper.startswith("CREATE DATABASE") or upper.startswith("USE "):
+                    continue
+                cur.execute(cleaned)
     finally:
         conn.close()
